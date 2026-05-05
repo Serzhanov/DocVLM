@@ -1,0 +1,26 @@
+[project]
+name = "doc-vlm-rl"
+version = "0.1.0"
+description = "Custom VLM with RL alignment for receipt JSON extraction"
+requires-python = ">=3.10"
+dependencies = [
+  # PIN exact versions before committing — these are starting points
+  "torch==2.4.0",
+  "transformers==4.45.0",
+  "trl==0.11.4",
+  "peft==0.13.0",
+  "accelerate==1.0.0",
+  "bitsandbytes==0.44.0",
+  "datasets==3.0.0",
+  "pillow==10.4.0",
+  "pyyaml==6.0.2",
+  "wandb==0.18.0",
+  "tensorboard==2.18.0",
+  "numpy==1.26.4",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest==8.3.0",
+  "ruff==0.6.0",
+]

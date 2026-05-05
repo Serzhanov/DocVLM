@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DocVLM — Receipt Extractor</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+       background: #f0f2f5; color: #1a1a2e; min-height: 100vh; }
+
+.page { max-width: 960px; margin: 0 auto; padding: 32px 16px; }
+
+header { margin-bottom: 32px; }
+header h1 { font-size: 1.7rem; font-weight: 700; color: #111; }
+header p  { margin-top: 6px; color: #666; font-size: 0.95rem; }
+
+/* ---------- Upload card ---------- */
+.card { background: #fff; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.1); padding: 24px; }
+.card + .card { margin-top: 20px; }
+
+.drop-zone {
+  border: 2px dashed #d0d5dd; border-radius: 10px;
+  padding: 48px 24px; text-align: center; cursor: pointer;
+  transition: border-color .2s, background .2s;
+}
+.drop-zone:hover, .drop-zone.dragging { border-color: #4f7ef8; background: #f0f4ff; }
+.drop-zone svg { color: #9aa5b4; margin-bottom: 12px; }
+.drop-zone p  { color: #666; font-size: 0.9rem; margin-top: 6px; }
+
+.btn-upload {
+  display: inline-block; margin-top: 14px;
+  padding: 9px 20px; border-radius: 8px;
+  background: #4f7ef8; color: #fff; font-size: 0.9rem;
+  font-weight: 600; border: none; cursor: pointer; transition: background .2s;
+}
+.btn-upload:hover { background: #3b6ae0; }
+
+/* ---------- Preview ---------- */
+#preview-area { display: none; margin-top: 20px; }
+.preview-row { display: flex; gap: 20px; align-items: flex-start; flex-wrap: wrap; }
+#preview-img { max-width: 220px; max-height: 280px; border-radius: 8px;
+               border: 1px solid #e0e0e0; object-fit: contain; }
+
+.img-meta { flex: 1; min-width: 200px; }
+.img-meta h4 { font-size: 0.85rem; font-weight: 600; color: #555; margin-bottom: 10px; }
+.meta-row { display: flex; justify-content: space-between; font-size: 0.85rem;
+            padding: 6px 0; border-bottom: 1px solid #f0f0f0; }
+.meta-row:last-child { border-bottom: none; }
+.meta-label { color: #888; }
+.meta-val { font-weight: 500; }
+
+.warning-banner {
+  display: none; margin-top: 14px; padding: 10px 14px; border-radius: 8px;
+  background: #fff8e1; border: 1px solid #ffe082; color: #7a5800;
+  font-size: 0.85rem; line-height: 1.5;
+}
+.warning-banner.show { display: block; }
+
+/* ---------- Extract button ---------- */
+#btn-extract {
+  display: none; margin-top: 18px;
+  width: 100%; padding: 12px; border-radius: 8px; border: none;
+  background: #4f7ef8; color: #fff; font-size: 1rem; font-weight: 600;
+  cursor: pointer; transition: background .2s;
+}
+#btn-extract:hover:not(:disabled) { background: #3b6ae0; }
+#btn-extract:disabled { background: #9aa5b4; cursor: not-allowed; }
+#btn-extract.loading { background: #9aa5b4; cursor: not-allowed; }
+
+/* ---------- Results ---------- */
+#results-area { display: none; }
+
+.far-badge {
+  display: inline-flex; align-items: center; gap: 8px;
+  padding: 8px 16px; border-radius: 30px; font-weight: 700; font-size: 0.95rem;
+  margin-bottom: 18px;
+}
+.far-badge.pass { background: #e6f4ea; color: #1b7e3b; }
+.far-badge.fail { background: #fce8e8; color: #b71c1c; }
+
+.section-title { font-size: 0.8rem; font-weight: 700; text-transform: uppercase;
+                 letter-spacing: .06em; color: #888; margin-bottom: 10px; }
+
+pre#json-out {
+  background: #f7f8fa; border-radius: 8px; border: 1px solid #e8eaed;
+  padding: 16px; font-size: 0.82rem; overflow-x: auto; white-space: pre-wrap;
+  word-break: break-all; color: #2d2d2d; max-height: 320px; overflow-y: auto;
+  line-height: 1.6;
+}
+
+/* Score bars */
+.scores-grid { display: flex; flex-direction: column; gap: 10px; }
+.score-row { display: grid; grid-template-columns: 140px 1fr 54px; align-items: center; gap: 10px; }
+.score-name { font-size: 0.83rem; font-weight: 500; color: #444; }
+.bar-wrap { background: #eef0f3; border-radius: 999px; height: 8px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 999px; background: #4f7ef8;
+            transition: width .5s ease; }
+.bar-fill.neg { background: #e05252; }
+.score-val { font-size: 0.82rem; font-weight: 600; text-align: right; color: #333; }
+
+details { margin-top: 16px; }
+summary { font-size: 0.82rem; color: #888; cursor: pointer; user-select: none; }
+summary:hover { color: #4f7ef8; }
+#raw-out { margin-top: 8px; background: #f7f8fa; border-radius: 8px;
+           border: 1px solid #e8eaed; padding: 12px; font-size: 0.8rem;
+           white-space: pre-wrap; word-break: break-all; color: #555; max-height: 200px; overflow-y: auto; }
+
+.error-banner { display: none; padding: 14px 18px; border-radius: 8px; margin-top: 20px;
+                background: #fce8e8; border: 1px solid #f5c6c6; color: #b71c1c;
+                font-size: 0.88rem; }
+.error-banner.show { display: block; }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header>
+  <h1>DocVLM Receipt Extractor</h1>
+  <p>Upload a receipt image to extract structured JSON using a custom VLM (SigLIP + TinyLlama-1.1B).</p>
+</header>
+
+<!-- Upload card -->
+<div class="card">
+  <div class="drop-zone" id="drop-zone" onclick="document.getElementById('file-input').click()">
+    <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+      <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1M12 12V4M8 8l4-4 4 4"/>
+    </svg>
+    <p><strong>Click to choose</strong> or drag &amp; drop a receipt image</p>
+    <p>JPEG, PNG, WEBP, TIFF supported</p>
+    <input type="file" id="file-input" accept="image/*" hidden>
+  </div>
+
+  <!-- Preview -->
+  <div id="preview-area">
+    <div class="preview-row">
+      <img id="preview-img" src="" alt="Preview">
+      <div class="img-meta">
+        <h4>Image Info</h4>
+        <div class="meta-row"><span class="meta-label">Original size</span><span class="meta-val" id="meta-orig">—</span></div>
+        <div class="meta-row"><span class="meta-label">Model input</span><span class="meta-val">224 × 224 px</span></div>
+        <div class="meta-row"><span class="meta-label">Resize mode</span><span class="meta-val">SigLIP squash (bilinear)</span></div>
+        <div class="meta-row"><span class="meta-label">File name</span><span class="meta-val" id="meta-name">—</span></div>
+      </div>
+    </div>
+    <div class="warning-banner" id="res-warning"></div>
+  </div>
+
+  <button id="btn-extract" onclick="extract()">Extract JSON</button>
+</div>
+
+<div class="error-banner" id="error-banner"></div>
+
+<!-- Results card -->
+<div class="card" id="results-area">
+  <div id="far-badge" class="far-badge"></div>
+  <div class="warning-banner" id="server-warning"></div>
+
+  <div class="section-title" style="margin-top:4px">Extracted JSON</div>
+  <pre id="json-out"></pre>
+
+  <div class="section-title" style="margin-top:20px">Reward Scores</div>
+  <div class="scores-grid" id="scores-grid"></div>
+
+  <details>
+    <summary>Raw model output</summary>
+    <div id="raw-out"></div>
+  </details>
+</div>
+
+</div><!-- .page -->
+
+<script>
+const dropZone   = document.getElementById('drop-zone');
+const fileInput  = document.getElementById('file-input');
+const previewArea= document.getElementById('preview-area');
+const previewImg = document.getElementById('preview-img');
+const metaOrig   = document.getElementById('meta-orig');
+const metaName   = document.getElementById('meta-name');
+const resWarning = document.getElementById('res-warning');
+const btnExtract = document.getElementById('btn-extract');
+const resultsArea= document.getElementById('results-area');
+const errorBanner= document.getElementById('error-banner');
+
+let selectedFile = null;
+
+// ── File selection ────────────────────────────────────────────────────────────
+fileInput.addEventListener('change', () => {
+  if (fileInput.files[0]) loadFile(fileInput.files[0]);
+});
+
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('dragging'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragging'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('dragging');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) loadFile(f);
+});
+
+function loadFile(file) {
+  selectedFile = file;
+  metaName.textContent = file.name;
+  errorBanner.classList.remove('show');
+  resultsArea.style.display = 'none';
+
+  const reader = new FileReader();
+  reader.onload = ev => {
+    previewImg.src = ev.target.result;
+    previewImg.onload = () => {
+      const w = previewImg.naturalWidth, h = previewImg.naturalHeight;
+      metaOrig.textContent = `${w} × ${h} px`;
+
+      // Client-side resolution warning
+      const maxDim = Math.max(w, h);
+      const ar = maxDim / Math.min(w, h);
+      let warn = '';
+      if (maxDim > 896) {
+        warn += `⚠️ Large image (${w}×${h}px): SigLIP downscales to 224×224, losing fine text detail. `
+              + `Crop to just the receipt area for better results. `;
+      }
+      if (ar > 2.5) {
+        warn += `⚠️ Non-square aspect ratio (${(ar).toFixed(1)}:1): SigLIP squash-resizes to 224×224, `
+              + `which distorts the image. Some hallucination is expected.`;
+      }
+      resWarning.textContent = warn;
+      resWarning.className = 'warning-banner' + (warn ? ' show' : '');
+    };
+  };
+  reader.readAsDataURL(file);
+  previewArea.style.display = 'block';
+  btnExtract.style.display = 'block';
+}
+
+// ── Extraction ────────────────────────────────────────────────────────────────
+async function extract() {
+  if (!selectedFile) return;
+  setLoading(true);
+  try {
+    const fd = new FormData();
+    fd.append('image', selectedFile);
+    const resp = await fetch('/extract', { method: 'POST', body: fd });
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({ detail: resp.statusText }));
+      showError(err.detail || 'Extraction failed');
+      return;
+    }
+    const data = await resp.json();
+    showResults(data);
+  } catch (e) {
+    showError(e.message);
+  } finally {
+    setLoading(false);
+  }
+}
+
+function setLoading(on) {
+  btnExtract.disabled = on;
+  btnExtract.textContent = on ? 'Extracting…' : 'Extract JSON';
+  btnExtract.className = on ? 'loading' : '';
+}
+
+function showError(msg) {
+  errorBanner.textContent = '❌ ' + msg;
+  errorBanner.classList.add('show');
+}
+
+// ── Render results ────────────────────────────────────────────────────────────
+function showResults(data) {
+  errorBanner.classList.remove('show');
+
+  // FAR badge
+  const badge = document.getElementById('far-badge');
+  if (data.format_adherent) {
+    badge.className = 'far-badge pass';
+    badge.innerHTML = '✓ Format adherent';
+  } else {
+    badge.className = 'far-badge fail';
+    badge.innerHTML = '✗ Format not adherent';
+  }
+
+  // Server-side resolution warning
+  const sw = document.getElementById('server-warning');
+  if (data.resolution_warning) {
+    sw.textContent = data.resolution_warning;
+    sw.classList.add('show');
+  } else {
+    sw.classList.remove('show');
+  }
+
+  // JSON output
+  const jsonEl = document.getElementById('json-out');
+  if (data.extraction !== null) {
+    jsonEl.textContent = JSON.stringify(data.extraction, null, 2);
+  } else {
+    jsonEl.textContent = '(model output is not valid JSON)\n\n' + data.raw;
+  }
+
+  // Score bars
+  const scoreLabels = {
+    parse:       'Parse (valid JSON)',
+    schema:      'Schema (keys)',
+    coverage:    'Coverage (F1)',
+    value_match: 'Value match',
+    anti_hack:   'Anti-hack',
+  };
+  const grid = document.getElementById('scores-grid');
+  grid.innerHTML = '';
+  for (const [key, label] of Object.entries(scoreLabels)) {
+    const val = data.scores[key] ?? 0;
+    const pct = Math.max(0, Math.min(1, val)) * 100;  // clamp to [0,1] for bar
+    const isNeg = val < 0;
+    const row = document.createElement('div');
+    row.className = 'score-row';
+    row.innerHTML = `
+      <span class="score-name">${label}</span>
+      <div class="bar-wrap">
+        <div class="bar-fill${isNeg ? ' neg' : ''}" style="width:${isNeg ? Math.min((-val)*100,100) : pct}%"></div>
+      </div>
+      <span class="score-val">${val >= 0 ? val.toFixed(3) : val.toFixed(3)}</span>`;
+    grid.appendChild(row);
+  }
+
+  // Raw output
+  document.getElementById('raw-out').textContent = data.raw;
+
+  resultsArea.style.display = 'block';
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+venv/
+.env
+runs/
+checkpoints/
+logs/
+wandb/
+.DS_Store
+*.swp
+.ipynb_checkpoints/
+.ruff_cache/
+.pytest_cache/
+temp/
+run.tar.gz

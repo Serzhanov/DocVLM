@@ -1,0 +1,37 @@
+# SFT phase config
+model:
+  llm: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+  vision: "google/siglip-base-patch16-224"
+  load_in_4bit: true
+  num_visual_tokens: 196  # SigLIP at 224x224; ignored when projector_type=cross_attn
+  projector_type: "mlp"   # "mlp" | "cross_attn"
+  num_queries: 32         # cross_attn only: learned query tokens → LLM sees this many visual tokens
+  num_heads: 8            # cross_attn only: attention heads
+  use_2d_pos_embed: false # add 2D sin/cos position embeddings to SigLIP patch tokens
+
+data:
+  dataset: "naver-clova-ix/cord-v2"
+  revision: "7f0115a4b758a71d6473b8d085751692da2fef98"  # pinned for reproducibility
+  train_size: 800
+  val_size: 50
+  max_prompt_length: 512
+  max_target_length: 384
+
+training:
+  num_epochs: 10
+  per_device_batch_size: 2
+  gradient_accumulation_steps: 8
+  learning_rate: 3e-4
+  lr_scheduler_type: "cosine"
+  warmup_ratio: 0.1
+  weight_decay: 0.0
+  max_grad_norm: 1.0
+  bf16: true
+  logging_steps: 10
+  eval_steps: 300
+  save_steps: 300
+  diversity_reg_weight: 0.1
+  contrastive_weight: 1.0
+  contrastive_temperature: 0.07
+
+seed: 41

@@ -1,0 +1,43 @@
+# GRPO phase config
+model:
+  llm: "TinyLlama/TinyLlama-1.1B-Chat-v1.0"
+  vision: "google/siglip-base-patch16-224"
+  load_in_4bit: true
+  num_visual_tokens: 196  # ignored when projector_type=cross_attn
+  sft_checkpoint: null  # auto-select latest sft_seed41_* checkpoint under runs/
+  projector_type: "mlp"   # "mlp" | "cross_attn" — overridden by _inherit_projector_config
+  num_queries: 32         # cross_attn only: learned query tokens
+  num_heads: 8            # cross_attn only: attention heads
+  use_2d_pos_embed: false # add 2D sin/cos position embeddings to SigLIP patch tokens
+
+data:
+  dataset: "naver-clova-ix/cord-v2"
+  revision: "7f0115a4b758a71d6473b8d085751692da2fef98"  # pinned for reproducibility
+  train_size: 300
+  val_size: 50
+  max_prompt_length: 256
+
+training:
+  num_train_epochs: 1
+  per_device_batch_size: 1
+  gradient_accumulation_steps: 4
+  learning_rate: 5e-6
+  num_generations: 4         # G in GRPO
+  max_completion_length: 256
+  beta: 0.04                 # KL coefficient
+  temperature: 1.0
+  top_p: 0.95
+  max_grad_norm: 0.5
+  bf16: true
+  logging_steps: 1
+  baseline_type: "grpo"      # "grpo" (within-group std) | "reinforce" (EMA)
+  ema_baseline_alpha: 0.9    # only used when baseline_type=reinforce
+
+reward:
+  parse: 0.1
+  schema: 0.1
+  coverage: 8.0
+  value_match: 4.0
+  anti_hack: 3.0
+
+seed: 41
