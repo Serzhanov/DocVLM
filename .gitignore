@@ -14,4 +14,4 @@ wandb/
 .ruff_cache/
 .pytest_cache/
 temp/
-run.tar.gz
+runs.tar.gz

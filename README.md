@@ -159,7 +159,7 @@ python -m src.eval \
 
 Prints Format Adherence Rate and per-reward averages. Saves per-sample JSONL to `runs/<run>/eval/results.jsonl`.
 
-> **Note:** `runs/` is gitignored. The paths above are from my training run and will not exist on a fresh clone. Train SFT then GRPO first, then substitute your own run names. The downloadable tar is https://mega.nz/file/ehp3zKbI#8OxKe9HdP7j-Kl9xq_4UfKVVL_hM_3v10KbK2yhFQDw
+> **Note:** `runs/` is gitignored. The paths above are from my training run and will not exist on a fresh clone. Train SFT then GRPO first, then substitute your own run names. The downloadable tar is https://mega.nz/file/29JhRbBa#Y3K8RLJkHGM90-ATJsT4XH9ccR1gJes1Q_uQne7Rusg
 
 
 
